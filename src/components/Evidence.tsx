@@ -1,3 +1,4 @@
+import { Reveal } from './Motion'
 import { useState } from 'react'
 import { ChevronDown, Files, X } from 'lucide-react'
 import type { Row } from '../data/validate'
@@ -40,6 +41,7 @@ export function Evidence({ rows, close }: { rows: Row[]; close?: () => void }) {
   )
 }
 function Source({ r }: { r: Row }) {
+  const [raw, show] = useState(false)
   const d = r.data,
     unit = str(d.unit)
   const conversion = (v: unknown, p?: number, u = unit) =>
@@ -92,11 +94,11 @@ function Source({ r }: { r: Row }) {
         {[r.reason && 'Excluded. ' + r.reason, r.decision].filter(Boolean).join('. ') ||
           'Included in the timeline'}
       </p>
-      <details>
+      <details onToggle={(e) => show(e.currentTarget.open)}>
         <summary>
           Raw JSON <ChevronDown size={14} />
         </summary>
-        <pre>{JSON.stringify(r.raw, null, 2)}</pre>
+        {raw && <pre>{JSON.stringify(r.raw, null, 2)}</pre>}
       </details>
     </article>
   )
@@ -124,7 +126,9 @@ export function Disclosure({
         {open ? 'Hide filings' : label}
         <ChevronDown size={16} />
       </button>
-      {open && <Evidence rows={rows} />}
+      <Reveal open={open}>
+        <Evidence rows={rows} />
+      </Reveal>
     </div>
   )
 }

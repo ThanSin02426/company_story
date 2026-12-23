@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { geometry, gapLabel } from '../data/plot'
 import { TriangleAlert } from 'lucide-react'
 import type { Year } from '../data/model'
@@ -64,16 +64,20 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
     const box = el.getBoundingClientRect()
     return years[indexAt(((position - box.left) * w) / box.width)]
   }
-  const desc = years
-    .map(
-      (t) =>
-        fy(t.year) +
-        ' ' +
-        (t.account
-          ? exact(t.account[metric]) + (t.flagged ? ' (unit under review)' : '')
-          : t.problem || 'no accounts'),
-    )
-    .join(', ')
+  const desc = useMemo(
+    () =>
+      years
+        .map(
+          (t) =>
+            fy(t.year) +
+            ' ' +
+            (t.account
+              ? exact(t.account[metric]) + (t.flagged ? ' (unit under review)' : '')
+              : t.problem || 'no accounts'),
+        )
+        .join(', '),
+    [years, metric],
+  )
   const gap = years.findIndex((t) => !t.account)
 
   return (
@@ -87,12 +91,17 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
           {title}
         </h3>
         <span className="units">{unit}</span>
-        {showValue && value !== undefined && (
-          <b className="readout">
-            {short(value)}
-            {value < 0 && metric === 'profit' ? ' loss' : ''}
-          </b>
-        )}
+        <b
+          className={
+            'readout' + (value !== undefined && value < 0 && metric === 'profit' ? ' loss' : '')
+          }
+          aria-hidden={!showValue}
+        >
+          <span key={active.year}>
+            {value === undefined ? (active.problem ? 'Withheld' : 'No accounts') : short(value)}
+            {value !== undefined && value < 0 && metric === 'profit' ? ' loss' : ''}
+          </span>
+        </b>
       </figcaption>
       <div
         className="plot"
@@ -109,14 +118,17 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
           role="img"
           aria-label={title + ' in ' + unit + '. ' + desc}
         >
-          <rect
-            x={selected - step * 0.46}
-            width={step * 0.92}
-            y={top - 7}
-            height={base - top + 14}
-            rx={4}
-            fill="#FCEFFF"
-          />
+          <g key={'cursor' + w} className="cursor" transform={'translate(' + selected + ' 0)'}>
+            <rect
+              x={-step * 0.46}
+              width={step * 0.92}
+              y={top - 7}
+              height={base - top + 14}
+              rx={5}
+              fill="#FCEFFF"
+            />
+            <line y1={top - 5} y2={base + 5} stroke="#c497cc" strokeDasharray="3 3" />
+          </g>
           {ticks.map((t) => (
             <g key={t}>
               <line
@@ -138,14 +150,6 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
               </text>
             </g>
           ))}
-          <line
-            x1={selected}
-            x2={selected}
-            y1={top - 5}
-            y2={base + 5}
-            stroke="#cfacd6"
-            strokeDasharray="3 3"
-          />
           {segments.map((s) => {
             const path = s
               .map((i, j) => (j ? 'L' : 'M') + x(i) + ' ' + y(years[i].account![metric]))
@@ -203,8 +207,16 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
                   </g>
                 ) : (
                   <>
-                    {on && <circle cx={xx} cy={yy} r="9" fill="currentColor" opacity=".18" />}
                     <circle
+                      className="halo"
+                      cx={xx}
+                      cy={yy}
+                      r="10"
+                      fill="currentColor"
+                      opacity={on ? 0.17 : 0}
+                    />
+                    <circle
+                      className="dot"
                       cx={xx}
                       cy={yy}
                       r={on ? 5.5 : 3.8}
@@ -225,16 +237,15 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
                     )}
                   </>
                 )}
-                {labelHere && (
-                  <text
-                    x={Math.min(w - 19, xx)}
-                    y={height - 6}
-                    textAnchor="middle"
-                    className={on ? 'hot' : ''}
-                  >
-                    {'FY' + String(t.year + 1).slice(-2)}
-                  </text>
-                )}
+                <text
+                  opacity={labelHere ? 1 : 0}
+                  x={Math.min(w - 19, xx)}
+                  y={height - 6}
+                  textAnchor="middle"
+                  className={on ? 'hot' : ''}
+                >
+                  {'FY' + String(t.year + 1).slice(-2)}
+                </text>
               </g>
             )
           })}

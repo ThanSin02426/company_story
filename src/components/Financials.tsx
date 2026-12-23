@@ -1,3 +1,4 @@
+import { Reveal, Viewport } from './Motion'
 import { useRef, useState } from 'react'
 import {
   ChartNoAxesCombined,
@@ -57,14 +58,16 @@ export function Financials({ years, selected, select }: Selection) {
         </div>
       </div>
       <div className="panel">
-        {table ? (
-          <Amounts years={years} selected={selected} select={pin} />
-        ) : (
-          <div className="plots">
-            <Plot metric="revenue" {...props} />
-            <Plot metric="profit" {...props} />
-          </div>
-        )}
+        <Viewport table={table}>
+          {table ? (
+            <Amounts years={years} selected={selected} select={pin} />
+          ) : (
+            <div className="plots">
+              <Plot metric="revenue" {...props} />
+              <Plot metric="profit" {...props} />
+            </div>
+          )}
+        </Viewport>
         <div className="selection">
           <div className="picker">
             <button
@@ -108,42 +111,68 @@ export function Financials({ years, selected, select }: Selection) {
                   '. '
                 : ''}
             </span>
-            {active.flagged && <TriangleAlert size={16} />}
-            {active.detail}
-            {active.caution &&
-              !active.flagged &&
-              (interacted || !!hover || active !== years.at(-1)) && (
-                <span className="warning"> {active.caution}</span>
-              )}
+            {/* Size the live region to the longest short summary at the actual
+              wrap width. Very long custom text remains free to grow. */}
+            {years.map(
+              (y) =>
+                y.detail.length < 240 && (
+                  <span
+                    key={y.year}
+                    aria-hidden="true"
+                    className="sizer"
+                    data-copy={
+                      (y.flagged ? '⚠  ' : '') +
+                      y.detail +
+                      (!y.flagged && y.caution ? ' ' + y.caution : '')
+                    }
+                  />
+                ),
+            )}
+            <span key={'detail' + active.year} className="message">
+              {active.flagged && <TriangleAlert size={16} />}
+              {active.detail}
+              {active.caution &&
+                !active.flagged &&
+                (interacted || !!hover || active !== years.at(-1)) && (
+                  <span className="warning"> {active.caution}</span>
+                )}
+            </span>
           </div>
           <button
             className="fileBtn"
+            aria-label={evidence === selected ? 'Hide filings' : 'View filings'}
             ref={button}
             aria-expanded={evidence === selected}
             onClick={() => show(evidence === selected ? undefined : selected)}
           >
             <Files size={16} />
-            {evidence === selected ? 'Hide filings' : 'View filings'}
+            <span>
+              <span className="verb">{evidence === selected ? 'Hide ' : 'View '}</span>filings
+            </span>
           </button>
         </div>
-        {evidence === selected && (
+        <Reveal open={evidence === selected}>
           <Evidence
-            key={selected.year}
-            rows={selected.rows}
+            key={(evidence ?? selected).year}
+            rows={(evidence ?? selected).rows}
             close={() => {
               show(undefined)
               button.current?.focus({ preventScroll: true })
             }}
           />
-        )}
+        </Reveal>
       </div>
-      {!table && (
-        <p className="hint">
-          <span>Financial years are labelled by ending year.</span>{' '}
-          <span className="mouse">Hover to preview or click to select.</span>
-          <span className="touch">Tap a year to select it.</span>
-        </p>
-      )}
+      <p className="hint">
+        {table ? (
+          'Amounts are in Indian rupees. Select a financial year to follow it in both charts.'
+        ) : (
+          <>
+            <span>Financial years are labelled by ending year.</span>{' '}
+            <span className="mouse">Hover to preview or click to select.</span>
+            <span className="touch">Tap a year to select it.</span>
+          </>
+        )}
+      </p>
     </section>
   )
 }

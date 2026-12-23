@@ -132,8 +132,7 @@ function compare(years: Year[], review: Note[]) {
       '.'
     y.caution = 'Check the reported unit before comparing years.'
     for (const other of [years[i - 1], years[i + 1]])
-      other.caution =
-        'Compare with ' + fy(y.year) + ' cautiously. Its revenue may be in the wrong unit.'
+      other.caution = 'Check the revenue unit for ' + fy(y.year) + '.'
     review.push({
       title: fy(y.year) + ' · Check the revenue unit',
       body:

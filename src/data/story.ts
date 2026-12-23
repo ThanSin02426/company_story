@@ -61,7 +61,7 @@ export function introduction(years: Year[]) {
         : 'a break-even result'
   const history =
     first && first !== latest
-      ? 'The company first reported a profit in ' +
+      ? 'It first reported a profit in ' +
         fy(first.year) +
         (loss && loss !== latest ? ' and recorded a loss in ' + fy(loss.year) : '') +
         '.'
@@ -131,7 +131,16 @@ export function describe(y: Year, years: Year[]) {
       (y.problem
         ? 'Figures withheld pending review.'
         : 'No financial result can be inferred for this year.')
-    y.detail = (y.problem ? 'Accounts withheld. ' : 'No accounts in this file. ') + y.summary
+    y.detail =
+      (y.problem ? 'Accounts withheld. ' : 'No accounts in this file. ') +
+      (left && joined && left.date === joined.date
+        ? str(left.data.name) +
+          ' left and ' +
+          str(joined.data.name) +
+          ' joined. Filed ' +
+          pretty(left.date!) +
+          ', order unknown.'
+        : y.summary)
     return
   }
   const result =
@@ -186,12 +195,22 @@ export function describe(y: Year, years: Year[]) {
   if (y.revised) y.summary += ' The revised figures replace the original accounts.'
   if (y.caution && !y.flagged) y.summary += ' ' + y.caution
   const comparison = y.comparison ?? ''
-  if (y.flagged) y.detail = y.flagged + ' ' + y.caution
+  if (y.flagged) y.detail = 'Reported revenue is unusually low. ' + y.caution
   else if (y.revised)
     y.detail = 'Revised figures filed on ' + pretty(a.date!) + ' replace the original accounts.'
-  else if (highest) y.detail = 'Revenue and profit were the highest in the available accounts.'
-  else if (firstProfit)
-    y.detail = 'The company reported its first profit in the available accounts. ' + comparison
-  else if (toLoss || toProfit) y.detail = y.headline + '. ' + comparison + ' ' + event
+  else if (highest) y.detail = 'Highest revenue and profit in the available accounts.'
+  else if (firstProfit) y.detail = 'The first profit in the available accounts. ' + comparison
+  else if (toLoss || toProfit)
+    y.detail =
+      y.headline +
+      '. ' +
+      comparison +
+      (loans.length ? ' See the loan filings in the timeline.' : '')
+  else if (has('Incorporation'))
+    y.detail =
+      'The incorporation filing lists ' +
+      short(events.find((r) => r.form === 'Incorporation')!.amount!) +
+      ' in capital. ' +
+      comparison
   else y.detail = (comparison + ' ' + (event || y.headline + '.')).trim()
 }

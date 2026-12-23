@@ -39,6 +39,23 @@
         bar.append(b)
         if (w === 390) b.click()
       }
+      // DEV only. Send a synthetic file selection through the real change handler.
+      for (const fixture of ['long file', 'empty', 'malformed', 'volume']) {
+        const button = document.createElement('button')
+        button.textContent = fixture
+        button.onclick = async () => {
+          const name =
+            (fixture === 'long file' ? 'lakeview-' + 'annual-report-'.repeat(8) : fixture) + '.json'
+          const res = await fetch('./fixtures/' + name)
+          if (!res.ok) throw Error('Run npm run fixtures first')
+          const input = frame.contentDocument.querySelector('input[type=file]')
+          const dt = new DataTransfer()
+          dt.items.add(new File([await res.text()], name, { type: 'application/json' }))
+          input.files = dt.files
+          input.dispatchEvent(new Event('change', { bubbles: true }))
+        }
+        bar.append(button)
+      }
       const report = document.createElement('span')
       bar.append(report)
       function inspect() {
@@ -55,12 +72,19 @@
           ' / ' +
           d.documentElement.scrollWidth +
           ' px. Overflowing elements ' +
-          overflow.length
+          overflow.length +
+          ' · selection ' +
+          (d.querySelector('.selection')?.offsetHeight || 0) +
+          ' px'
         if (report.textContent !== summary) report.textContent = summary
       }
       frame.addEventListener('load', () => {
         inspect()
         new ResizeObserver(inspect).observe(frame.contentDocument.body)
+        new MutationObserver(inspect).observe(frame.contentDocument.body, {
+          childList: true,
+          subtree: true,
+        })
       })
     </script>
   </body>

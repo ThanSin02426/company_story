@@ -14,7 +14,7 @@ function contrast(a: string, b: string) {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 test('text and plot contrast on report surfaces', () => {
-  for (const text of ['192839', '545454', '626672', '80458e', '874900', '864d94']) {
+  for (const text of ['192839', '485363', '626672', '80458e', '874900', '864d94']) {
     for (const bg of ['ffffff', 'fafafa', 'f6eff8', 'fcefff', 'faf8fb', 'f5f5f6']) {
       assert.ok(contrast(text, bg) >= 4.5, text + ' on ' + bg)
     }

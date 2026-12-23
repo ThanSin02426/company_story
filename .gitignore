@@ -5,3 +5,5 @@ fixtures
 .env*
 .DS_Store
 Company-story.html
+
+.vercel/

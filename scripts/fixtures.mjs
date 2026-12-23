@@ -31,3 +31,11 @@ for (const [key, filings] of Object.entries(samples)) {
 }
 writeFileSync('fixtures/malformed.json', '{')
 writeFileSync('fixtures/wrong-root.json', '[]')
+const alternate = {
+  company: 'Lakeview Components Private Limited',
+  filings: [{ ...a, revenue: 37.5, profit: 1.6, unit: 'lakhs' }],
+}
+writeFileSync(
+  'fixtures/lakeview-' + 'annual-report-'.repeat(8) + '.json',
+  JSON.stringify(alternate),
+)

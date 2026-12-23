@@ -1,3 +1,4 @@
+import { checkStructure } from './import.ts'
 import { dateKey, fy, money } from './format.ts'
 
 export type Raw = Record<string, unknown>
@@ -31,6 +32,8 @@ export function parseSource(text: string) {
   }
   if (!object(root) || !Array.isArray(root.filings))
     throw Error('Expected a company object with a filings array.')
+  if (root.filings.length > 100000) throw Error('Choose a file with 100,000 or fewer filing rows.')
+  checkStructure(root)
   return {
     company: str(root.company) || 'Unnamed company',
     note: str(root.note),
