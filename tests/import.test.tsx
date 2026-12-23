@@ -81,7 +81,7 @@ test('local import, cancellation, repeat, failed switch, empty data, 10k rows an
     id: String(i),
   }))
   await choose(local(JSON.stringify({ company: 'Volume', filings })))
-  assert.match(node('#notes > p').textContent!, /10000 source rows/)
+  assert.match(node('#notes > p').textContent!, /10,000 source rows/)
   assert.deepEqual(requests, ['./filings.json'])
   await act(async () => node('.metadata button').click())
   assert.equal(node('h1').textContent, original.company)
@@ -123,4 +123,49 @@ test('production policy restricts scripts, network destinations, frames and cont
     assert.ok(csp.includes(rule))
   assert.equal(headers.get('X-Content-Type-Options'), 'nosniff')
   assert.doesNotMatch(readFileSync('index.html', 'utf8'), / style=|<style>/)
+})
+test('only a validated new report animates, reduced motion skips the fade, and the footer resets', async () => {
+  let animate = true
+  const effects: string[] = []
+  const media = { matches: false, addEventListener() {}, removeEventListener() {} }
+  Object.assign(window, {
+    matchMedia: (query: string) => ({ ...media, matches: animate && !query.includes('any-hover') }),
+  })
+  Object.assign(window.HTMLElement.prototype, {
+    animate(this: HTMLElement) {
+      if (this.tagName === 'MAIN') effects.push(this.querySelector('h1')!.textContent!)
+      return { finished: Promise.resolve(), cancel() {} }
+    },
+  })
+  const root = createRoot(node('#root'))
+  await act(async () => root.render(<App sampleUrl="./filings.json" />))
+  await choose(local('{'))
+  assert.equal(effects.length, 0)
+  await choose(local('{"company":"New Name","filings":[]}'))
+  assert.deepEqual(effects, [original.company])
+  assert.equal(node('.reportEnter h1').textContent, 'New Name')
+  animate = false
+  await act(async () => node('footer .footerGroup button:last-of-type').click())
+  assert.equal(node('h1').textContent, original.company)
+  assert.equal(effects.length, 1)
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('footer a[href^="#"]')) {
+    assert.ok(document.getElementById(link.hash.slice(1)))
+  }
+  act(() => root.unmount())
+})
+test('an older file still being read cannot replace a later selection', async () => {
+  const root = createRoot(node('#root'))
+  await act(async () => root.render(<App sampleUrl="./filings.json" />))
+  let finish!: (text: string) => void
+  const slow = local('', 'older.json')
+  const pending = new Promise<string>((resolve) => {
+    finish = resolve
+  })
+  Object.defineProperty(slow, 'text', { value: () => pending })
+  await choose(slow)
+  await choose(local('{"company":"Latest","filings":[]}', 'latest.json'))
+  await act(async () => finish('{"company":"Outdated","filings":[]}'))
+  assert.equal(node('h1').textContent, 'Latest')
+  assert.equal(node('header').getAttribute('aria-busy'), 'false')
+  act(() => root.unmount())
 })

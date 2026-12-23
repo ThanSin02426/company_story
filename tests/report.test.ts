@@ -144,3 +144,46 @@ test('the review note retains the original precision in lakhs', () => {
   const note = report.prepared.find((n) => n.title.includes('Revised'))!
   assert.match(note.body, /412.9 lakh.*29.8 lakh.*402.9 lakh.*31.5 lakh/)
 })
+test('allotments are summarised once per year after duplicate and conflict handling', () => {
+  const issue = {
+    id: 'D',
+    form: 'Share allotment',
+    filed: '2023-01-04',
+    shares: 3,
+    raised_inr: 300,
+  }
+  const report = run([
+    issue,
+    issue,
+    { ...issue, id: 'E' },
+    { ...issue, id: 'F' },
+    { ...issue, id: 'F', shares: 5 },
+  ])
+  const [year] = report.years
+  assert.equal(year.rows.length, 5)
+  assert.equal(year.events.length, 2)
+  assert.equal(year.summary, 'Across 2 allotment filings, 6 shares raised ₹600.')
+  assert.equal(
+    report.review.some((n) => n.title === 'Conflicting filing IDs'),
+    true,
+  )
+})
+test('large volumes keep the totals exact and financial turning points visible', () => {
+  const issue = { form: 'Share allotment', filed: '2023-01-04', shares: 3, raised_inr: 300 }
+  const batch = Array.from({ length: 10000 }, (_, i) => ({ ...issue, id: 'Q' + i }))
+  const [year] = run([
+    ...batch,
+    {
+      form: 'Accounts',
+      financial_year: '2022-23',
+      filed: '2023-10-20',
+      unit: 'lakhs',
+      id: 'AY',
+      revenue: 100,
+      profit: 5,
+    },
+  ]).years
+  assert.match(year.summary, /10,000 allotment filings, 30,000 shares raised ₹30,00,000/)
+  assert.equal(year.headline, 'First reported profit')
+  assert.equal(year.rows.length, 10001)
+})

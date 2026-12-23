@@ -19,8 +19,9 @@ export function money(value: unknown, unit: unknown): number | undefined {
 }
 export const num = (n: number, digits = 2) =>
   n.toLocaleString('en-IN', { maximumFractionDigits: digits })
-export function exact(p: number) {
-  const a = BigInt(Math.abs(p)),
+export function exact(p: number | bigint) {
+  const raw = BigInt(p)
+  const a = raw < 0n ? -raw : raw,
     coins = a % 100n
   return (
     (p < 0 ? '−' : '') +

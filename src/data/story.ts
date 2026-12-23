@@ -1,5 +1,5 @@
 import type { Year } from './model.ts'
-import { pretty, short, fy, num } from './format.ts'
+import { pretty, short, fy, num, exact } from './format.ts'
 import { str, type Row } from './validate.ts'
 const join = (xs: string[]) => new Intl.ListFormat('en-IN').format(xs)
 const eventText = (r: Row) => {
@@ -46,6 +46,31 @@ const eventText = (r: Row) => {
     default:
       return ''
   }
+}
+// These are already reconciled filings. Identical values under different IDs
+// can represent distinct allotments. Group for reading, keep every source row.
+function describeEvents(events: Row[]) {
+  const allotments = events.filter((r) => r.form === 'Share allotment')
+  if (allotments.length < 2) return events.slice(0, 3).map(eventText).join(' ')
+  let shares = 0n,
+    paise = 0n
+  for (const r of allotments) {
+    shares += BigInt(r.data.shares as number)
+    paise += BigInt(r.amount!)
+  }
+  const total =
+    'Across ' +
+    num(allotments.length) +
+    ' allotment filings, ' +
+    shares.toLocaleString('en-IN') +
+    (shares === 1n ? ' share raised ' : ' shares raised ') +
+    exact(paise) +
+    '.'
+  const other = events
+    .filter((r) => r.form !== 'Share allotment')
+    .slice(0, 2)
+    .map(eventText)
+  return [...other, total].join(' ')
 }
 export function introduction(years: Year[]) {
   const latest = years.findLast((y) => y.account)
@@ -99,7 +124,7 @@ export function describe(y: Year, years: Year[]) {
   const joined = directors.find((r) => r.form === 'Director joined'),
     left = directors.find((r) => r.form === 'Director left')
   const loans = events.filter((r) => r.form.startsWith('Loan '))
-  let event = events.slice(0, 3).map(eventText).join(' ')
+  let event = describeEvents(events)
   if (left && joined && left.date === joined.date)
     event =
       str(left.data.name) +
@@ -167,11 +192,11 @@ export function describe(y: Year, years: Year[]) {
     y.headline =
       'Revised accounts show ' +
       (a.profit > 0 ? 'a profit' : a.profit < 0 ? 'a loss' : 'break-even')
-  else if (has('Share allotment')) y.headline = 'New shares issued'
   else if (firstProfit) y.headline = 'First reported profit'
   else if (toLoss) y.headline = 'Profit turned into a loss'
   else if (toProfit) y.headline = 'Back in profit'
   else if (highest) y.headline = 'Highest reported revenue and profit'
+  else if (has('Share allotment')) y.headline = 'New shares issued'
   else if (change) y.headline = change
   else
     y.headline =
@@ -184,7 +209,7 @@ export function describe(y: Year, years: Year[]) {
   y.summary = y.flagged
     ? resultText + ' Check the unit before comparing either figure.'
     : (event + ' ' + resultText).trim()
-  if (change && events.length === 1)
+  if (change && y.headline === change && events.length === 1)
     y.summary =
       'The ' +
       fy(earliest!.year!) +
