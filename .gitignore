@@ -1,0 +1,7 @@
+node_modules
+dist
+fixtures
+*.local
+.env*
+.DS_Store
+Company-story.html

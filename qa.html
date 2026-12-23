@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <title>Company story · Layout checks</title>
+  <style>
+    body {
+      margin: 0;
+      font: 14px system-ui;
+    }
+    #widths {
+      min-height: 40px;
+    }
+    iframe {
+      border: 0;
+      display: block;
+      transform-origin: 0 0;
+    }
+    button {
+      padding: 4px 8px;
+    }
+    span {
+      padding: 6px;
+    }
+  </style>
+  <body>
+    <div id="widths"></div>
+    <iframe title="Report at the selected viewport" height="872" src="./"></iframe>
+    <script>
+      const frame = document.querySelector('iframe')
+      const bar = document.getElementById('widths')
+      for (const w of [320, 390, 768, 1024, 1440, 640]) {
+        const b = document.createElement('button')
+        b.textContent = w === 640 ? '640 at 2×' : w
+        b.onclick = () => {
+          frame.width = w
+          frame.style.transform =
+            'scale(' + (w === 640 ? 2 : Math.min(1, (innerWidth - 20) / w)) + ')'
+        }
+        bar.append(b)
+        if (w === 390) b.click()
+      }
+      const report = document.createElement('span')
+      bar.append(report)
+      function inspect() {
+        const d = frame.contentDocument
+        if (!d?.body) return
+        const overflow = [
+          ...d.querySelectorAll(
+            'h1,button,td,p,span:not(.sr),.wrap,section,nav,.panel,.selection,figcaption',
+          ),
+        ].filter((e) => e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1)
+        const summary =
+          'Content / scroll width ' +
+          d.documentElement.clientWidth +
+          ' / ' +
+          d.documentElement.scrollWidth +
+          ' px. Overflowing elements ' +
+          overflow.length
+        if (report.textContent !== summary) report.textContent = summary
+      }
+      frame.addEventListener('load', () => {
+        inspect()
+        new ResizeObserver(inspect).observe(frame.contentDocument.body)
+      })
+    </script>
+  </body>
+</html>
