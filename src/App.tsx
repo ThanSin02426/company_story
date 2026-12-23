@@ -1,11 +1,14 @@
+import { Landing } from './components/Landing'
+import { NoteIndex } from './components/NoteIndex'
 import { Header, Footer } from './components/Layout'
 import { Introduction, useReportExit } from './components/ReportMotion'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import {
   TriangleAlert,
   CalendarDays,
   CircleCheck,
   ArrowUp,
+  ArrowDown,
   ChevronDown,
   ClipboardCheck,
 } from 'lucide-react'
@@ -80,6 +83,10 @@ function count(n: number, label: string) {
   return num(n) + ' ' + label + (n === 1 ? '' : 's')
 }
 function Notes({ data }: { data: Report }) {
+  const [pages, setPages] = useState<Record<string, Note['rows']>>({})
+  const onPage = useCallback((id: string, rows: Note['rows']) => {
+    setPages((previous) => ({ ...previous, [id]: rows }))
+  }, [])
   const groups: [Note[], string][] = [
     [data.review, 'Needs review'],
     [data.prepared, 'How we prepared the figures'],
@@ -101,25 +108,28 @@ function Notes({ data }: { data: Report }) {
           }
           key={i}
         >
-          <h3>
-            <span className="noteIcon">
-              {i ? (
-                <ClipboardCheck size={19} />
-              ) : notes.length ? (
-                <TriangleAlert size={19} />
-              ) : data.rows.length ? (
-                <CircleCheck size={19} />
-              ) : (
-                <ClipboardCheck size={19} />
-              )}
-            </span>
-            {i || notes.length
-              ? title
-              : data.rows.length
-                ? 'No issues flagged'
-                : 'No data to review'}
-          </h3>
-          <div>
+          <div className="noteRail">
+            <h3>
+              <span className="noteIcon">
+                {i ? (
+                  <ClipboardCheck size={19} />
+                ) : notes.length ? (
+                  <TriangleAlert size={19} />
+                ) : data.rows.length ? (
+                  <CircleCheck size={19} />
+                ) : (
+                  <ClipboardCheck size={19} />
+                )}
+              </span>
+              {i || notes.length
+                ? title
+                : data.rows.length
+                  ? 'No issues flagged'
+                  : 'No data to review'}
+            </h3>
+            {notes.length > 0 && <NoteIndex pages={pages} group={i} notes={notes} label={title} />}
+          </div>
+          <div className="noteBody">
             {!notes.length && (
               <p>
                 {data.rows.length
@@ -128,7 +138,7 @@ function Notes({ data }: { data: Report }) {
               </p>
             )}
             {notes.map((n, k) => (
-              <article key={k} id={'note-' + i + '-' + k}>
+              <article key={k} tabIndex={-1} id={'note-' + i + '-' + k}>
                 <h4>
                   <ReportText text={n.title} />
                 </h4>
@@ -138,6 +148,8 @@ function Notes({ data }: { data: Report }) {
                 {!!n.rows.length && (
                   <Disclosure
                     rows={n.rows}
+                    noteId={'note-' + i + '-' + k}
+                    onPage={onPage}
                     label={'View source rows (' + num(n.rows.length) + ')'}
                   />
                 )}
@@ -151,14 +163,14 @@ function Notes({ data }: { data: Report }) {
 }
 function ReportPage({
   data,
-  entering,
   filename,
   reset,
+  close,
 }: {
   data: Report
-  entering: boolean
   filename?: string
   reset: () => void
+  close: () => void
 }) {
   const { years, latest, lead } = data
   const [chosen, choose] = useState<Year>()
@@ -168,7 +180,7 @@ function ReportPage({
   const caution = useRef<HTMLButtonElement>(null)
   const pin = (y: Year) => choose(y)
   return (
-    <main className={entering ? 'reportEnter' : undefined}>
+    <main className="reportEnter">
       <Introduction>
         <div className="metadata">
           {filename ? (
@@ -184,6 +196,9 @@ function ReportPage({
           ) : (
             <span className="tag">Fictional example</span>
           )}
+          <button className="link" onClick={close}>
+            Close report
+          </button>
           {!!years.length && (
             <div className="period">
               <CalendarDays size={16} />
@@ -229,12 +244,17 @@ function ReportPage({
             </Reveal>
           </>
         )}
-        {!special && data.review.length > 0 && (
-          <div className="caution">
-            <TriangleAlert size={18} />
-            <a href="#notes">Review limitations in the source data</a>
-          </div>
-        )}
+        <a className="quality" href="#notes">
+          <span>
+            {count(data.rows.length, 'source row')} · {count(data.distinct, 'unique ID')}
+          </span>
+          <span className={data.review.length ? 'issueCount' : ''}>
+            {data.review.length
+              ? count(data.review.length, 'issue') + ' to review'
+              : 'No issues flagged'}
+          </span>
+          <ArrowDown size={15} aria-hidden="true" />
+        </a>
       </Introduction>
       {selected ? (
         <>
@@ -256,7 +276,8 @@ function ReportPage({
 type State = { report?: Report; text?: string; error?: string; filename?: string; revision: number }
 
 export function App({ sampleUrl }: { sampleUrl: string }) {
-  const [state, set] = useState<State>()
+  const [state, set] = useState<State>({ revision: 0 })
+  const ready = !!state.report?.rows.length
   const [download, setDownload] = useState<{ text: string; href: string }>()
   const input = useRef<HTMLInputElement>(null)
   const generation = useRef(0)
@@ -264,14 +285,23 @@ export function App({ sampleUrl }: { sampleUrl: string }) {
   const open = () => input.current?.click()
   const [busy, setBusy] = useState(false)
   function returnToReport() {
-    if (window.location.hash) history.replaceState(null, '', location.pathname + location.search)
+    if (window.location.hash)
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
     window.scrollTo({ top: 0, behavior: 'instant' })
     document.querySelector<HTMLButtonElement>('header .upload')?.focus({ preventScroll: true })
+  }
+  function close() {
+    generation.current++
+    transition.cancel()
+    setBusy(false)
+    set({ revision: generation.current })
+    document.title = 'Company story · FileSure concept'
+    returnToReport()
   }
   async function load(file?: File) {
     const request = ++generation.current
     transition.cancel()
-    if (state) setBusy(true)
+    setBusy(true)
     try {
       let text: string
       if (file) text = await readLocal(file)
@@ -287,18 +317,16 @@ export function App({ sampleUrl }: { sampleUrl: string }) {
       }
       if (request !== generation.current) return
       const report = build(text)
-      if (state) {
-        await transition.leave()
-        if (request !== generation.current) return
-        returnToReport()
-      }
+      await transition.leave()
+      if (request !== generation.current) return
+      returnToReport()
       set({ report, text, filename: file?.name, revision: request })
       document.title = file
         ? 'Local report · Company story'
         : report.company.slice(0, 100) + ' · Company story'
     } catch (error) {
       if (request === generation.current) {
-        if (state) returnToReport()
+        returnToReport()
         set((previous) => ({
           ...previous,
           revision: previous?.revision ?? request,
@@ -313,32 +341,32 @@ export function App({ sampleUrl }: { sampleUrl: string }) {
     }
   }
   useEffect(() => {
-    void load()
     return () => {
       generation.current++
     }
   }, [])
   useEffect(() => {
-    if (!state?.text) return
+    if (!state.text) {
+      setDownload(undefined)
+      return
+    }
     const href = URL.createObjectURL(new Blob([state.text], { type: 'application/json' }))
     setDownload({ text: state.text, href })
     return () => URL.revokeObjectURL(href)
   }, [state?.text])
-  if (!state)
-    return (
-      <p className="wrap" role="status">
-        Reading the filings…
-      </p>
-    )
   return (
     <div id="top">
-      <Header busy={busy} open={open} hasReport={!!state.report} />
+      <Header busy={busy} open={open} hasReport={ready} />
       <div className="sr" role="status">
-        {busy
-          ? 'Reading filings…'
-          : state.report && !state.error
-            ? 'Report ready for ' + state.report.company
-            : ''}
+        {state.error && !busy
+          ? ''
+          : busy
+            ? 'Reading filings…'
+            : ready && state.report && !state.error
+              ? 'Report ready for ' + state.report.company
+              : state.report
+                ? 'No filings found'
+                : ''}
       </div>
       <input
         hidden
@@ -351,11 +379,11 @@ export function App({ sampleUrl }: { sampleUrl: string }) {
           if (file) void load(file)
         }}
       />
-      {state.error && state.report && (
+      {state.error && (
         <div className="wrap importError" role="alert">
           <span>
-            <strong>Couldn’t switch files.</strong> {state.error} The previous report is still
-            shown.
+            <strong>{ready ? 'Couldn’t switch files.' : 'Couldn’t open this file.'}</strong>{' '}
+            {state.error} {ready && 'The previous report is still shown.'}
           </span>
           <button className="link" onClick={open}>
             Choose another file
@@ -365,26 +393,26 @@ export function App({ sampleUrl }: { sampleUrl: string }) {
           </button>
         </div>
       )}
-      {state.report ? (
+      {ready && state.report ? (
         <ReportPage
           key={state.revision}
           data={state.report}
           filename={state.filename}
-          entering={state.revision > 1}
+          close={close}
           reset={() => void load()}
         />
       ) : (
-        <main className="wrap error" role="alert">
-          <h1>Couldn’t load this report</h1>
-          <p>{state.error}</p>
-          <button className="outline" onClick={() => void load()}>
-            Retry sample
-          </button>
-        </main>
+        <Landing
+          key={state.revision}
+          open={open}
+          load={load}
+          busy={busy}
+          emptyFile={state.report ? state.filename || 'This file' : undefined}
+        />
       )}
       <Footer
         open={open}
-        ready={!!state.report}
+        ready={ready}
         filename={state.filename}
         href={state.report && download?.text === state.text ? download?.href : undefined}
         reset={() => void load()}

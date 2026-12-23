@@ -1,12 +1,13 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 
 const motionAllowed = () => window.matchMedia?.('(prefers-reduced-motion: no-preference)').matches
 
 // Both layers share the same grid origin. Only the mask moves, so the
 // crosses always line up. Pointer tracking never renders the React tree.
-export function Introduction({ children }: { children: ReactNode }) {
-  const region = useRef<HTMLElement>(null)
-  const light = useRef<HTMLDivElement>(null)
+export function usePointerLight(
+  region: RefObject<HTMLElement | null>,
+  light: RefObject<HTMLElement | null>,
+) {
   useEffect(() => {
     const section = region.current!,
       layer = light.current!
@@ -50,7 +51,13 @@ export function Introduction({ children }: { children: ReactNode }) {
       window.removeEventListener('blur', hide)
       window.removeEventListener('scroll', hide)
     }
-  }, [])
+  }, [region, light])
+}
+
+export function Introduction({ children }: { children: ReactNode }) {
+  const region = useRef<HTMLElement>(null)
+  const light = useRef<HTMLDivElement>(null)
+  usePointerLight(region, light)
   return (
     <section ref={region} className="intro">
       <div className="pattern" aria-hidden="true">

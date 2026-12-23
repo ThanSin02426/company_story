@@ -39,3 +39,19 @@ writeFileSync(
   'fixtures/lakeview-' + 'annual-report-'.repeat(8) + '.json',
   JSON.stringify(alternate),
 )
+for (const row of [
+  { id: 'TEST01', form: 'Unknown', filed: '2199-06-15', financial_year: null },
+  {
+    id: 'TEST02',
+    form: 'Share allotment',
+    filed: '2020-12-03',
+    financial_year: null,
+    shares: 100,
+    raised_inr: 100000,
+  },
+]) {
+  writeFileSync(
+    'fixtures/' + row.id + '.json',
+    JSON.stringify({ ...data, filings: [...data.filings, row] }, null, 2),
+  )
+}

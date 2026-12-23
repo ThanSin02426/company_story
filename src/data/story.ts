@@ -50,27 +50,43 @@ const eventText = (r: Row) => {
 // These are already reconciled filings. Identical values under different IDs
 // can represent distinct allotments. Group for reading, keep every source row.
 function describeEvents(events: Row[]) {
-  const allotments = events.filter((r) => r.form === 'Share allotment')
-  if (allotments.length < 2) return events.slice(0, 3).map(eventText).join(' ')
-  let shares = 0n,
-    paise = 0n
-  for (const r of allotments) {
-    shares += BigInt(r.data.shares as number)
-    paise += BigInt(r.amount!)
+  const groups = new Map<string, Row[]>()
+  for (const row of events) {
+    if (!groups.has(row.form)) groups.set(row.form, [])
+    groups.get(row.form)!.push(row)
   }
-  const total =
-    'Across ' +
-    num(allotments.length) +
-    ' allotment filings, ' +
-    shares.toLocaleString('en-IN') +
-    (shares === 1n ? ' share raised ' : ' shares raised ') +
-    exact(paise) +
-    '.'
-  const other = events
-    .filter((r) => r.form !== 'Share allotment')
-    .slice(0, 2)
-    .map(eventText)
-  return [...other, total].join(' ')
+  return [...groups.values()]
+    .map((batch) => {
+      const first = batch[0]
+      if (batch.length === 1) return eventText(first)
+      if (first.form !== 'Share allotment')
+        return (
+          eventText(first) +
+          ' ' +
+          num(batch.length - 1) +
+          ' more “' +
+          first.form +
+          '” ' +
+          (batch.length === 2 ? 'filing' : 'filings') +
+          ' in the evidence.'
+        )
+      let shares = 0n,
+        paise = 0n
+      for (const row of batch) {
+        shares += BigInt(row.data.shares as number)
+        paise += BigInt(row.amount!)
+      }
+      return (
+        'Across ' +
+        num(batch.length) +
+        ' allotment filings, ' +
+        shares.toLocaleString('en-IN') +
+        (shares === 1n ? ' share raised ' : ' shares raised ') +
+        exact(paise) +
+        '.'
+      )
+    })
+    .join(' ')
 }
 export function introduction(years: Year[]) {
   const latest = years.findLast((y) => y.account)
@@ -84,11 +100,27 @@ export function introduction(years: Year[]) {
       : a.profit < 0
         ? 'a loss of ' + short(-a.profit)
         : 'a break-even result'
+  const origin = years[0]?.events.find((r) => r.form === 'Incorporation')
+  const starting = years.find((y) => y.account)
+  const background =
+    origin && starting && starting !== latest && !starting.flagged
+      ? 'The ' +
+        origin.date!.slice(0, 4) +
+        ' incorporation filing lists ' +
+        short(origin.amount!) +
+        ' in capital. Revenue in ' +
+        fy(starting.year) +
+        ' was ' +
+        short(starting.account!.revenue) +
+        '. '
+      : ''
   const history =
     first && first !== latest
-      ? 'It first reported a profit in ' +
+      ? 'The company first reported a profit in ' +
         fy(first.year) +
-        (loss && loss !== latest ? ' and recorded a loss in ' + fy(loss.year) : '') +
+        (loss && loss !== latest
+          ? ' and recorded a ' + short(-loss.account!.profit) + ' loss in ' + fy(loss.year)
+          : '') +
         '.'
       : ''
   return {
@@ -100,7 +132,7 @@ export function introduction(years: Year[]) {
       ' in revenue and ' +
       outcome +
       '.',
-    history,
+    history: (background + history).trim(),
   }
 }
 export function describe(y: Year, years: Year[]) {
@@ -124,29 +156,39 @@ export function describe(y: Year, years: Year[]) {
   const joined = directors.find((r) => r.form === 'Director joined'),
     left = directors.find((r) => r.form === 'Director left')
   const loans = events.filter((r) => r.form.startsWith('Loan '))
-  let event = describeEvents(events)
-  if (left && joined && left.date === joined.date)
-    event =
+  const parts: string[] = []
+  const paired = new Set<Row>()
+  if (left && joined && left.date === joined.date) {
+    paired.add(left)
+    paired.add(joined)
+    parts.push(
       str(left.data.name) +
-      ' left the board and ' +
-      str(joined.data.name) +
-      ' joined. Both changes were filed on ' +
-      pretty(left.date!) +
-      '. Their order is unknown.'
-  else if (
+        ' left the board and ' +
+        str(joined.data.name) +
+        ' joined. Both changes were filed on ' +
+        pretty(left.date!) +
+        '. Their order is unknown.',
+    )
+  }
+  if (
     loans.length === 2 &&
     loans[0].form === 'Loan repaid' &&
     loans[1].form === 'Loan registered' &&
     loans[0].amount === loans[1].amount &&
     loans[0].data.lender === loans[1].data.lender &&
     loans[0].date! < loans[1].date!
-  )
-    event =
+  ) {
+    loans.forEach((r) => paired.add(r))
+    parts.push(
       'A ' +
-      short(loans[0].amount!) +
-      ' repayment to ' +
-      str(loans[0].data.lender) +
-      ' was filed before a registration for the same amount. The filings may concern different loans.'
+        short(loans[0].amount!) +
+        ' repayment to ' +
+        str(loans[0].data.lender) +
+        ' was filed before a registration for the same amount. The filings may concern different loans.',
+    )
+  }
+  parts.push(describeEvents(events.filter((r) => !paired.has(r))))
+  const event = parts.filter(Boolean).join(' ')
   if (!a) {
     y.headline =
       y.problem ??
@@ -158,7 +200,7 @@ export function describe(y: Year, years: Year[]) {
         : 'No financial result can be inferred for this year.')
     y.detail =
       (y.problem ? 'Accounts withheld. ' : 'No accounts in this file. ') +
-      (left && joined && left.date === joined.date
+      (paired.size === 2 && events.length === 2 && left && joined
         ? str(left.data.name) +
           ' left and ' +
           str(joined.data.name) +
@@ -188,16 +230,18 @@ export function describe(y: Year, years: Year[]) {
   // Prioritise evidence caveats, then material events, then the result.
   if (y.flagged) y.headline = 'Unusually low reported revenue'
   else if (has('Incorporation')) y.headline = 'Company incorporated'
-  else if (y.revised)
-    y.headline =
-      'Revised accounts show ' +
-      (a.profit > 0 ? 'a profit' : a.profit < 0 ? 'a loss' : 'break-even')
+  else if (y.revised) y.headline = 'Revised accounts show ' + result
   else if (firstProfit) y.headline = 'First reported profit'
-  else if (toLoss) y.headline = 'Profit turned into a loss'
+  else if (toLoss) y.headline = 'Profit turned into a loss of ' + short(-a.profit)
   else if (toProfit) y.headline = 'Back in profit'
-  else if (highest) y.headline = 'Highest reported revenue and profit'
-  else if (has('Share allotment')) y.headline = 'New shares issued'
-  else if (change) y.headline = change
+  else if (highest && a.profit > 0) y.headline = 'Revenue reached ' + short(a.revenue)
+  else if (has('Share allotment')) {
+    const issues = events.filter((row) => row.form === 'Share allotment')
+    y.headline =
+      issues.length === 1 && issues[0].amount! > 0
+        ? 'Raised ' + short(issues[0].amount!) + ' through new shares'
+        : 'New shares issued'
+  } else if (change) y.headline = change
   else
     y.headline =
       a.profit > 0
@@ -207,7 +251,7 @@ export function describe(y: Year, years: Year[]) {
           : 'The company broke even'
   const resultText = 'The company reported ' + result + ' on revenue of ' + short(a.revenue) + '.'
   y.summary = y.flagged
-    ? resultText + ' Check the unit before comparing either figure.'
+    ? (event + ' ' + resultText + ' Check the unit before comparing either figure.').trim()
     : (event + ' ' + resultText).trim()
   if (change && y.headline === change && events.length === 1)
     y.summary =
@@ -220,22 +264,19 @@ export function describe(y: Year, years: Year[]) {
   if (y.revised) y.summary += ' The revised figures replace the original accounts.'
   if (y.caution && !y.flagged) y.summary += ' ' + y.caution
   const comparison = y.comparison ?? ''
-  if (y.flagged) y.detail = 'Reported revenue is unusually low. ' + y.caution
+  if (y.flagged) y.detail = y.flagged + ' ' + y.caution
   else if (y.revised)
     y.detail = 'Revised figures filed on ' + pretty(a.date!) + ' replace the original accounts.'
-  else if (highest) y.detail = 'Highest revenue and profit in the available accounts.'
-  else if (firstProfit) y.detail = 'The first profit in the available accounts. ' + comparison
+  else if (highest && a.profit > 0)
+    y.detail = 'Highest revenue and profit in the available accounts.'
+  else if (firstProfit) y.detail = 'The first profit in the available accounts.'
   else if (toLoss || toProfit)
-    y.detail =
-      y.headline +
-      '. ' +
-      comparison +
-      (loans.length ? ' See the loan filings in the timeline.' : '')
+    y.detail = y.headline + '.' + (loans.length ? ' See the loan filings in the timeline.' : '')
   else if (has('Incorporation'))
     y.detail =
       'The incorporation filing lists ' +
       short(events.find((r) => r.form === 'Incorporation')!.amount!) +
-      ' in capital. ' +
-      comparison
-  else y.detail = (comparison + ' ' + (event || y.headline + '.')).trim()
+      ' in capital.'
+  else y.detail = event || y.headline + '.'
+  if (comparison) y.detail += ' ' + comparison
 }

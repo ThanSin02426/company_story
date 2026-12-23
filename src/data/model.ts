@@ -16,6 +16,7 @@ export type Year = {
   summary: string
   detail: string
   comparison?: string
+  margin?: string
 }
 export type Note = { title: string; body: string; rows: Row[] }
 export type Report = ReturnType<typeof build>
@@ -143,6 +144,22 @@ function compare(years: Year[], review: Note[]) {
   }
   for (const [i, y] of years.entries()) {
     const prev = years[i - 1]
+    if (y.account && y.account.revenue > 0 && !y.flagged) {
+      const revenue = BigInt(y.account.revenue)
+      const profit = BigInt(Math.abs(y.account.profit))
+      const points = (profit * 10000n + revenue / 2n) / revenue
+      const sign = y.account.profit < 0 ? '−' : ''
+      y.margin =
+        profit && !points
+          ? sign
+            ? 'between −0.01% and 0%'
+            : 'below 0.01%'
+          : sign +
+            (points / 100n).toLocaleString('en-IN') +
+            '.' +
+            String(points % 100n).padStart(2, '0') +
+            '%'
+    }
     if (
       y.account &&
       prev?.account &&
@@ -162,6 +179,14 @@ function compare(years: Year[], review: Note[]) {
               ? 'by less than 0.1'
               : Math.abs(change).toLocaleString('en-IN', { maximumFractionDigits: 1 })) +
             '% from the previous year.'
+      if (prev.account.profit > 0 && y.account.profit > 0) {
+        const delta = ((y.account.profit - prev.account.profit) / prev.account.profit) * 100
+        const pct = Math.abs(delta) < 0.05 ? 'less than 0.1' : num(Math.abs(delta), 1)
+        y.comparison +=
+          delta === 0
+            ? ' Profit was unchanged.'
+            : ' Profit ' + (delta > 0 ? 'rose' : 'fell') + ' by ' + pct + '%.'
+      }
     }
   }
 }
@@ -217,16 +242,22 @@ export function build(text: string) {
       if (!indexed.has(r.year)) indexed.set(r.year, [])
       indexed.get(r.year)!.push(r)
     }
-  const range = [...indexed.keys()].sort((a, b) => a - b)
+  // Rejected evidence remains inspectable, but cannot anchor the time window.
+  const range = [...indexed.keys()]
+    .filter((year) =>
+      indexed.get(year)!.some((row) => !row.reason && !row.conflict && !row.duplicate),
+    )
+    .sort((a, b) => a - b)
   const bounded = range.at(-1)! - range[0] >= 100
   if (bounded)
     for (const r of ordered)
-      if (r.year && r.year < range.at(-1)! - 99) r.decision = 'Outside the reporting window'
+      if (!r.reason && !r.conflict && r.year && r.year < range.at(-1)! - 99)
+        r.decision = 'Outside the reporting window'
   if (bounded)
     review.push({
       title: 'Unusually long reporting period',
       body: 'This file spans over 100 years. Only the latest 100 years appear in the report. All source rows remain available.',
-      rows: ordered.filter((r) => r.year && r.year < range.at(-1)! - 99),
+      rows: ordered.filter((r) => r.decision === 'Outside the reporting window'),
     })
   const years: Year[] = []
   for (let n = bounded ? range.at(-1)! - 99 : range[0]; n <= range.at(-1)!; n++) {
@@ -283,7 +314,7 @@ export function build(text: string) {
     })
   prepared.push({
     title: 'Amounts and financial years',
-    body: 'One lakh is ₹1,00,000 and one crore is ₹1,00,00,000. Fields ending in _inr are already rupees. The table shows exact amounts. Revenue change compares consecutive usable years against the previous year’s positive revenue. We used declared financial years. Other forms without a year are grouped by filing date from April to March. Filing dates do not establish effective dates.',
+    body: 'One lakh is ₹1,00,000 and one crore is ₹1,00,00,000. Fields ending in _inr are already rupees. The table shows exact amounts. Profit margin is profit divided by revenue, multiplied by 100. We show it only for positive revenue with no unit flag. Changes compare consecutive usable years with a positive base. We describe changes between profit and loss in words. We used declared financial years. Other forms without a year are grouped by filing date from April to March. Filing dates do not establish effective dates.',
     rows: ordered,
   })
   for (const y of years) describe(y, years)

@@ -40,7 +40,7 @@
         if (w === 390) b.click()
       }
       // DEV only. Send a synthetic file selection through the real change handler.
-      for (const fixture of ['long file', 'empty', 'malformed', 'volume']) {
+      for (const fixture of ['long file', 'empty', 'malformed', 'volume', 'TEST01', 'TEST02']) {
         const button = document.createElement('button')
         button.textContent = fixture
         button.onclick = async () => {

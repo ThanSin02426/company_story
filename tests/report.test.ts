@@ -187,3 +187,61 @@ test('large volumes keep the totals exact and financial turning points visible',
   assert.equal(year.headline, 'First reported profit')
   assert.equal(year.rows.length, 10001)
 })
+
+test('an excluded future row cannot move or truncate the report window', () => {
+  const bad = { id: 'TEST01', form: 'Unknown', filed: '2199-06-15', financial_year: null }
+  const r = run([...rows, bad])
+  assert.deepEqual(pairs(r), pairs(report))
+  assert.equal(r.latest?.account?.revenue, 11246000000)
+  assert.equal(r.review.find((n) => n.title === 'Excluded rows')!.rows[0].id, 'TEST01')
+  assert.equal(run([bad]).years.length, 0)
+  assert.equal(run([bad]).rows.length, 1)
+  assert.deepEqual(
+    pairs(
+      run([
+        ...rows,
+        { ...rows[0], id: 'future', filed: bad.filed },
+        { ...rows[0], id: 'future', filed: bad.filed, capital_inr: 99 },
+      ]),
+    ),
+    pairs(report),
+  )
+})
+test('same-day board changes and loan warnings preserve other corporate events', () => {
+  const issue = {
+    id: 'TEST02',
+    form: 'Share allotment',
+    filed: '2020-12-03',
+    financial_year: null,
+    shares: 100,
+    raised_inr: 100000,
+  }
+  const r = run([...rows, issue])
+  for (const text of [r.years[4].summary, r.years[4].detail]) {
+    assert.match(text, /Farah Khan/)
+    assert.match(text, /2 Dec 2020/)
+    assert.match(text, /₹1.00 lakh/)
+  }
+  const loan = run([...rows, { ...issue, filed: '2019-07-18' }]).years[3]
+  assert.match(loan.summary, /repayment/)
+  assert.match(loan.summary, /₹1.00 lakh/)
+  assert.match(run([...rows, { ...issue, filed: '2023-09-17' }]).years[7].summary, /₹1.00 lakh/)
+})
+test('profit margins use the filed pair and do not imply a safe comparison', () => {
+  assert.equal(report.latest!.margin, '9.10%')
+  assert.equal(report.years[7].margin, undefined)
+  assert.equal(report.years[4].margin, undefined)
+  assert.equal(run([{ ...sample, revenue: 0 }]).latest?.margin, undefined)
+  assert.equal(run([{ ...sample, revenue: 100, profit: -1 }]).latest?.margin, '−1.00%')
+  assert.equal(run([{ ...sample, revenue: 100, profit: 0 }]).latest?.margin, '0.00%')
+  assert.match(report.years[2].comparison!, /Profit rose by 343.9%/)
+  assert.equal(report.latest!.comparison, undefined)
+})
+
+import { starter } from '../src/data/starter.ts'
+test('the downloadable example is a valid, single-company template', () => {
+  const data = build(starter)
+  assert.equal(data.accounts.length, 1)
+  assert.equal(data.review.length, 0)
+  assert.equal(data.latest!.margin, '9.60%')
+})

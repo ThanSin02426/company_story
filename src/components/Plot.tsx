@@ -10,7 +10,6 @@ interface Props {
   active: Year
   preview: (year?: Year) => void
   pin: (year: Year) => void
-  showValue: boolean
 }
 function scale(values: number[]) {
   const high = Math.max(...values, 0),
@@ -28,7 +27,7 @@ function scale(values: number[]) {
     unit: factor === 1e9 ? '₹ crore' : factor === 1e7 ? '₹ lakh' : '₹',
   }
 }
-export function Plot({ years, metric, active, preview, pin, showValue }: Props) {
+export function Plot({ years, metric, active, preview, pin }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [w, width] = useState(480)
   useLayoutEffect(() => {
@@ -90,12 +89,11 @@ export function Plot({ years, metric, active, preview, pin, showValue }: Props) 
           </svg>
           {title}
         </h3>
-        <span className="units">{unit}</span>
+        <span className="units">Axis · {unit}</span>
         <b
           className={
             'readout' + (value !== undefined && value < 0 && metric === 'profit' ? ' loss' : '')
           }
-          aria-hidden={!showValue}
         >
           <span key={active.year}>
             {value === undefined ? (active.problem ? 'Withheld' : 'No accounts') : short(value)}

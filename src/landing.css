@@ -1,0 +1,309 @@
+header:has(.brand + .upload) .wrap {
+  padding-block: 8px;
+  min-height: 62px;
+}
+.landing .intro {
+  padding: clamp(68px, 10vh, 116px) 0 68px;
+  min-height: max(590px, calc(86svh - 62px));
+  text-align: center;
+  background:
+    radial-gradient(ellipse 42% 32% at 87% 1%, #e6c9ecbd, transparent),
+    radial-gradient(ellipse 42% 39% at 95% 24%, #ffe8d4dd, transparent),
+    radial-gradient(ellipse 44% 45% at 99% 42%, #efddf6b8, transparent),
+    radial-gradient(ellipse 24% 42% at 0% 18%, #f6ebf9, transparent), white;
+}
+.landing .pattern {
+  mask-image: radial-gradient(
+    ellipse min(49vw, 640px) 390px at 50% 305px,
+    transparent 18%,
+    #0002 52%,
+    black
+  );
+}
+.landing .pattern::before {
+  opacity: 0.14;
+}
+.landing .spot {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M20 11v18M11 20h18' stroke='%23a860b9' stroke-width='2'/%3E%3C/svg%3E");
+  mask-image: radial-gradient(circle 200px at var(--x) var(--y), black, transparent);
+}
+.landing .spot.tracking {
+  opacity: 0.92;
+}
+.landing h1 {
+  font-size: clamp(2.25rem, 4.6vw, 3.5rem);
+  line-height: 1.12;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.landing h1 span,
+.landing .wrap > svg {
+  color: #9b50ab;
+}
+.landing .wrap > svg {
+  margin: 0 auto 18px;
+}
+.pitch {
+  font-size: 1.25rem;
+  line-height: 1.6;
+  margin: 20px auto 36px;
+  max-width: 630px;
+  text-wrap: balance;
+}
+.dropTarget {
+  max-width: 680px;
+  margin: auto;
+  border: 1px solid #d9d6dd;
+  border-radius: 15px;
+  background: white;
+  box-shadow:
+    0 4px 24px #2c193a0a,
+    0 1px 3px #2c193a06;
+  transition:
+    border-color 0.18s,
+    box-shadow 0.18s;
+}
+.dropRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: left;
+}
+.dropRow .upload {
+  min-height: 48px;
+  gap: 10px;
+  padding-inline: 22px;
+  font-size: 1rem;
+}
+.dropSymbol {
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--link);
+}
+.dropLabel strong {
+  display: block;
+  font-size: 1.125rem;
+  letter-spacing: -0.02em;
+}
+.dropLabel > span {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+.dropTarget p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  gap: 7px;
+  color: var(--body);
+  font-size: 0.875rem;
+  background: #faf9fb;
+  border-radius: 0 0 15px 15px;
+  border-top: 1px solid var(--rule);
+}
+.dropTarget p[role='alert'] {
+  color: var(--amber);
+  background: #fff6eb;
+}
+.dropTarget.fileOver {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 5px var(--soft);
+}
+.dropTarget.fileOver > * {
+  pointer-events: none;
+}
+.sampleChoice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0 8px;
+  flex-wrap: wrap;
+  font-size: 0.9375rem;
+  margin: 16px 0 32px;
+}
+.sampleChoice .sampleAction {
+  font-size: inherit;
+  min-height: 44px;
+}
+.sampleAction svg {
+  transition: transform 0.18s var(--ease);
+}
+.sampleAction:hover svg {
+  transform: translateX(3px);
+}
+.formatHelp {
+  max-width: 624px;
+  margin: auto;
+  font-size: 0.875rem;
+}
+.formatHelp summary {
+  color: var(--body);
+  font-weight: 500;
+  min-height: 44px;
+}
+.formatHelp summary:hover {
+  color: var(--link);
+}
+.formatHelp > div {
+  text-align: left;
+  background: white;
+  padding: 20px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+}
+.formatHelp pre {
+  background: var(--grey);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}
+.quality {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: 12px;
+  min-height: 36px;
+  align-items: center;
+  font-weight: 500;
+}
+.quality .issueCount {
+  color: var(--amber);
+}
+.marginText {
+  font-weight: 550;
+  color: var(--ink);
+}
+@media (max-width: 800px) {
+  .landing .intro {
+    min-height: 610px;
+    padding: 64px 0;
+  }
+  .pitch {
+    font-size: 1.0625rem;
+    max-width: 540px;
+    margin: 16px auto 30px;
+  }
+  .dropRow {
+    gap: 12px;
+    padding: 18px;
+  }
+  .dropRow .upload {
+    font-size: 0.9375rem;
+    padding-inline: 16px;
+  }
+  .landing .pattern {
+    mask-image: radial-gradient(ellipse at center, transparent 22%, #0006 67%, black);
+  }
+  .quality {
+    min-height: 44px;
+  }
+}
+@media (max-width: 620px) {
+  .landing .intro {
+    padding: 52px 0 44px;
+    min-height: 0;
+  }
+  .landing h1 {
+    font-size: clamp(2rem, 8vw, 2.5rem);
+  }
+  .pitch {
+    font-size: 1rem;
+    line-height: 1.55;
+    max-width: 400px;
+  }
+  .dropTarget {
+    max-width: 400px;
+  }
+  .dropRow {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 18px 12px;
+    padding: 20px 16px 16px;
+  }
+  .dropLabel strong {
+    font-size: 1rem;
+  }
+  .dropSymbol {
+    width: 42px;
+    height: 46px;
+  }
+  .dropRow .upload {
+    grid-column: 1/-1;
+    width: 100%;
+    justify-content: center;
+  }
+  .desktopDrop {
+    display: none;
+  }
+  .dropTarget p {
+    font-size: 0.8125rem;
+  }
+  .sampleChoice {
+    font-size: 0.875rem;
+    margin: 16px 0;
+  }
+  .quality {
+    font-size: 0.8125rem;
+  }
+  .quality span:last-of-type {
+    flex-basis: auto;
+  }
+}
+@media (max-width: 365px) {
+  .landing .intro {
+    padding: 36px 0 32px;
+  }
+  .dropRow {
+    padding: 16px 12px;
+  }
+  .sampleChoice {
+    display: block;
+  }
+  .sampleChoice > span {
+    display: block;
+  }
+}
+footer a.openFile:hover {
+  color: var(--night);
+  text-decoration: none;
+}
+@media (min-width: 621px) {
+  .quality span:nth-child(2)::before {
+    content: '· ';
+    color: var(--link);
+  }
+}
+@media (max-width: 620px) {
+  .quality span:first-child {
+    width: 100%;
+  }
+  .quality {
+    gap: 2px 6px;
+  }
+  .localFile bdi {
+    max-width: min(54vw, 280px);
+  }
+}
+@media (max-width: 470px) {
+  .landing .pitch bdi {
+    overflow-wrap: anywhere;
+  }
+  .metadata .localFile {
+    width: 100%;
+  }
+  .metadata .period {
+    width: 100%;
+  }
+}
+@media (max-width: 800px) {
+  .detail .sizer {
+    display: none;
+  }
+  .detail {
+    min-height: 3em;
+  }
+}

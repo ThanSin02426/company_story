@@ -34,8 +34,10 @@ test('reduced motion rule disables smooth anchors and transitions', () => {
   )
 })
 test('footer, timeline and review text contrast', () => {
-  for (const color of ['adb5c3', 'fcfcfd', 'e2e5eb', 'd78ce4', 'e8b2f1'])
-    assert.ok(contrast(color, '0a0d12') >= 4.5)
+  for (const color of ['ffffff', 'ddd9e6', 'e2b6f4', 'efdbfa'])
+    assert.ok(contrast(color, '1d1c29') >= 4.5)
+  for (const color of ['192839', '485363', '80458e', '60576a'])
+    assert.ok(contrast(color, 'f7f5ef') >= 4.5)
   for (const color of ['192839', '485363', '80458e', '713b7d'])
     assert.ok(contrast(color, 'faf7fc') >= 4.5)
   assert.ok(contrast('874900', 'fff6eb') >= 4.5)

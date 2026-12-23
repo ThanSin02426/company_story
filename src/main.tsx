@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import './style.css'
+import './landing.css'
 createRoot(document.getElementById('root')!).render(
   <App sampleUrl={import.meta.env.BASE_URL + 'filings.json'} />,
 )

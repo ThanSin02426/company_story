@@ -34,7 +34,6 @@ export function Financials({ years, selected, select }: Selection) {
     active,
     preview,
     pin,
-    showValue: !!hover || interacted || selected !== years.at(-1),
   }
   return (
     <section id="financials" className="wrap">
@@ -123,6 +122,7 @@ export function Financials({ years, selected, select }: Selection) {
                     data-copy={
                       (y.flagged ? '⚠  ' : '') +
                       y.detail +
+                      (y.margin ? ' Profit margin ' + y.margin + '.' : '') +
                       (!y.flagged && y.caution ? ' ' + y.caution : '')
                     }
                   />
@@ -131,6 +131,7 @@ export function Financials({ years, selected, select }: Selection) {
             <span key={'detail' + active.year} className="message">
               {active.flagged && <TriangleAlert size={16} />}
               {active.detail}
+              {active.margin && <span className="marginText"> Profit margin {active.margin}.</span>}
               {active.caution &&
                 !active.flagged &&
                 (interacted || !!hover || active !== years.at(-1)) && (

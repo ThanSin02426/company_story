@@ -45,7 +45,10 @@ const local = (text: string, name = 'sample.json') =>
 test('local import, cancellation, repeat, failed switch, empty data, 10k rows and reset keep local data off the network', async () => {
   const root = createRoot(node('#root'))
   await act(async () => root.render(<App sampleUrl="./filings.json" />))
-  assert.equal(node('h1').textContent, original.company)
+  assert.equal(node('#financials'), null)
+  assert.equal(node('#notes'), null)
+  assert.equal(node('main').textContent!.includes(original.company), false)
+  assert.deepEqual(requests, [])
   let picker = 0
   input().addEventListener('click', () => picker++)
   act(() => node('header .upload').click())
@@ -75,18 +78,20 @@ test('local import, cancellation, repeat, failed switch, empty data, 10k rows an
   await choose(file)
   assert.equal(node('[role=alert]'), null)
   await choose(local('{"filings":[]}'))
-  assert.equal(node('#financials h2').textContent, 'No reportable years')
+  assert.equal(node('h1').textContent, 'No filings found')
+  assert.equal(node('#notes'), null)
+  assert.equal(node('#timeline'), null)
   const filings = Array.from({ length: 10000 }, (_, i) => ({
     ...original.filings[2],
     id: String(i),
   }))
   await choose(local(JSON.stringify({ company: 'Volume', filings })))
   assert.match(node('#notes > p').textContent!, /10,000 source rows/)
-  assert.deepEqual(requests, ['./filings.json'])
+  assert.deepEqual(requests, [])
   await act(async () => node('.metadata button').click())
   assert.equal(node('h1').textContent, original.company)
   assert.equal(node('.localFile'), null)
-  assert.deepEqual(requests, ['./filings.json', './filings.json'])
+  assert.deepEqual(requests, ['./filings.json'])
   act(() => root.unmount())
 })
 test('size, row count and nesting limits, BOM and download filenames', async () => {
@@ -141,11 +146,12 @@ test('only a validated new report animates, reduced motion skips the fade, and t
   await act(async () => root.render(<App sampleUrl="./filings.json" />))
   await choose(local('{'))
   assert.equal(effects.length, 0)
-  await choose(local('{"company":"New Name","filings":[]}'))
-  assert.deepEqual(effects, [original.company])
+  const landing = node('h1').textContent
+  await choose(local(JSON.stringify({ ...original, company: 'New Name' })))
+  assert.deepEqual(effects, [landing])
   assert.equal(node('.reportEnter h1').textContent, 'New Name')
   animate = false
-  await act(async () => node('footer .footerGroup button:last-of-type').click())
+  await act(async () => node('footer .resetSample').click())
   assert.equal(node('h1').textContent, original.company)
   assert.equal(effects.length, 1)
   for (const link of document.querySelectorAll<HTMLAnchorElement>('footer a[href^="#"]')) {
@@ -163,9 +169,67 @@ test('an older file still being read cannot replace a later selection', async ()
   })
   Object.defineProperty(slow, 'text', { value: () => pending })
   await choose(slow)
-  await choose(local('{"company":"Latest","filings":[]}', 'latest.json'))
+  await choose(local(JSON.stringify({ ...original, company: 'Latest' }), 'latest.json'))
   await act(async () => finish('{"company":"Outdated","filings":[]}'))
   assert.equal(node('h1').textContent, 'Latest')
   assert.equal(node('header').getAttribute('aria-busy'), 'false')
+  act(() => root.unmount())
+})
+
+test('note links reference real evidence, footer actions share one local file input', async () => {
+  const root = createRoot(node('#root'))
+  await act(async () => root.render(<App sampleUrl="./filings.json" />))
+  await act(async () => node('.sampleAction').click())
+  assert.equal(node('h1').textContent, original.company)
+  assert.match(node('.quality').textContent!, /19 source rows.*18 unique IDs.*3 issues/)
+  const model = build(sample)
+  const links = document.querySelectorAll<HTMLAnchorElement>('.noteIndex a')
+  const notes = [...model.review, ...model.prepared]
+  assert.equal(links.length, notes.length)
+  links.forEach((a, i) => {
+    assert.ok(a.textContent!.includes(notes[i].title))
+    assert.ok(node(a.hash + ' h4').textContent!.includes(notes[i].title))
+    assert.equal(a.lastElementChild!.firstChild!.textContent, String(notes[i].rows.length))
+  })
+  assert.equal(node('footer .paperEdge').getAttribute('aria-hidden'), 'true')
+  let calls = 0
+  input().addEventListener('click', () => calls++)
+  act(() => node('footer .openFile').click())
+  assert.equal(calls, 1)
+  assert.ok(node('footer a[download]').textContent!.includes('sample'))
+  await choose(local('{"filings":[]}'))
+  assert.equal(node('.noteIndex'), null)
+  assert.ok(node('.pitch bdi').textContent!.includes('sample.json'))
+  act(() => root.unmount())
+})
+
+test('drop, inspect an indexed row, then close the report without fetching the sample', async () => {
+  const root = createRoot(node('#root'))
+  const before = requests.length
+  await act(async () => root.render(<App sampleUrl="./filings.json" />))
+  const drop = async (files: File[]) =>
+    act(async () => {
+      node('.dropTarget').dispatchEvent(
+        Object.assign(new window.Event('drop', { bubbles: true, cancelable: true }), {
+          dataTransfer: { files },
+        }),
+      )
+    })
+  await drop([local(sample), local(sample)])
+  assert.match(node('[role=alert]').textContent!, /one JSON/)
+  await drop([local(sample)])
+  assert.equal(node('h1').textContent, original.company)
+  act(() => node('.prepared .disclose > button').click())
+  const links = document.querySelectorAll<HTMLAnchorElement>('.prepared .pageLinks a')
+  assert.equal(links.length, 2)
+  for (const a of links) assert.equal(node(a.hash + ' code').textContent, 'S1081')
+  assert.notEqual(links[0].hash, links[1].hash)
+  act(() => node('.metadata button:last-of-type').click())
+  assert.ok(node('.dropTarget'))
+  assert.equal(document.querySelectorAll('a[href^="blob:"]').length, 0)
+  const template = node<HTMLAnchorElement>('a[download]')
+  assert.equal(template.download, 'filings-template.json')
+  assert.equal(build(decodeURIComponent(template.href.split(',')[1])).accounts.length, 1)
+  assert.equal(requests.length, before)
   act(() => root.unmount())
 })

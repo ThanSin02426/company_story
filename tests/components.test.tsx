@@ -50,6 +50,11 @@ const current = () => all('.hot').map((el) => el.textContent)
 test('shared hover, restore, touch click, evidence and focus return', () => {
   act(() => root.render(<Harness />))
   assert.deepEqual(current(), ['FY25', 'FY25'])
+  assert.deepEqual(
+    all('.readout').map((t) => t.textContent),
+    ['₹11.25 crore', '₹1.02 crore'],
+  )
+  assert.match(get('.marginText').textContent!, /9.10%/)
   const [r, p] = all('.plot')
   assert.equal(all('text').filter((t) => t.textContent === 'No accounts').length, 2)
   for (const chart of [r, p]) {
@@ -106,5 +111,26 @@ test('10,000 source records render just five at once', () => {
   assert.equal(all('.source').length, 5)
   click('.pages button:last-child')
   assert.match(get('.pages').textContent!, /2 of 2000/)
+  const input = get('.findFiling input')
+  const search = (term: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(
+        input,
+        term,
+      )
+      input.dispatchEvent(new window.Event('input', { bubbles: true }))
+    })
+  search('9999')
+  assert.match(get('.source').textContent!, /9999/)
+  search('10000')
+  assert.match(get('.source').textContent!, /Row 10000/)
+  search('not-in-source')
+  assert.equal(all('.source').length, 0)
+  assert.match(get('.findFiling').textContent!, /No matching rows/)
+  search('  incORporation ')
+  assert.equal(all('.source').length, 5)
+  assert.match(get('.pages').textContent!, /1 of 2000/)
+  search('')
+  assert.match(get('.findFiling').textContent!, /10,000 rows/)
   act(() => root.unmount())
 })

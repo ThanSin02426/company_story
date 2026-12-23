@@ -1,3 +1,5 @@
+import { starter } from '../data/starter'
+import { PaperEdge } from './PaperEdge'
 import { useState, useEffect } from 'react'
 import { ArrowUp, ArrowUpRight, Download, Upload, ShieldCheck, RotateCcw } from 'lucide-react'
 import { downloadName } from '../data/import'
@@ -37,16 +39,17 @@ export function Header({
         (document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) < 150
       set(
         reached('notes') ||
-          window.scrollY + innerHeight >= document.documentElement.scrollHeight - 1
+          window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1
           ? 'notes'
           : reached('timeline')
             ? 'timeline'
             : 'financials',
       )
     }
+    scroll()
     window.addEventListener('scroll', scroll, { passive: true })
     return () => window.removeEventListener('scroll', scroll)
-  }, [])
+  }, [hasReport])
   return (
     <header aria-busy={busy}>
       <div className="wrap">
@@ -83,16 +86,52 @@ type Props = {
 export function Footer({ ready, filename, href, open, reset }: Props) {
   return (
     <footer>
+      {ready ? (
+        <div className="closing">
+          <div className="wrap">
+            <div>
+              <h2>
+                Read another <span>company story.</span>
+              </h2>
+              <p id="filePrivacy">
+                <ShieldCheck size={18} aria-hidden="true" /> Your JSON file stays in this browser.
+              </p>
+            </div>
+            <button className="openFile" onClick={open} aria-describedby="filePrivacy">
+              <Upload size={20} aria-hidden="true" /> Upload JSON
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="closing">
+          <div className="wrap">
+            <div>
+              <h2>
+                Need a <span>JSON template?</span>
+              </h2>
+              <p>Start with one year of example accounts, then add your own filings.</p>
+            </div>
+            <a
+              className="openFile"
+              download="filings-template.json"
+              href={'data:application/json;charset=utf-8,' + encodeURIComponent(starter)}
+            >
+              <Download size={20} aria-hidden="true" />
+              Download template
+            </a>
+          </div>
+        </div>
+      )}
+      <PaperEdge />
       <div className="wrap">
-        <div className="footerMain">
+        <div className="directory">
           <div className="signature">
             <a href="#top" aria-label="Company story, return to top">
               <Wordmark />
             </a>
-            <p>Company story</p>
-            <span>An independent concept for FileSure.</span>
+            <p>An independent concept for FileSure.</p>
           </div>
-          {ready && (
+          {ready ? (
             <div className="footerGroup">
               <h2>Report</h2>
               {sections.map(([id, title]) => (
@@ -101,26 +140,13 @@ export function Footer({ ready, filename, href, open, reset }: Props) {
                 </a>
               ))}
             </div>
+          ) : (
+            <div className="footerGroup">
+              <h2>Company story</h2>
+              <button onClick={open}>Upload JSON</button>
+              <button onClick={reset}>Sample report</button>
+            </div>
           )}
-          <div className="footerGroup">
-            <h2>Files</h2>
-            <button onClick={open}>
-              <Upload size={15} />
-              Upload JSON
-            </button>
-            {href && (
-              <a download={downloadName(filename)} href={href}>
-                <Download size={15} />
-                Original JSON
-              </a>
-            )}
-            {filename && (
-              <button onClick={reset}>
-                <RotateCcw size={15} />
-                Reset to sample
-              </button>
-            )}
-          </div>
           <div className="footerGroup tools">
             <h2>FileSure tools</h2>
             <a
@@ -128,27 +154,42 @@ export function Footer({ ready, filename, href, open, reset }: Props) {
               rel="noopener noreferrer"
               target="_blank"
             >
-              Compliance Check <ArrowUpRight size={15} />
+              Compliance Check <ArrowUpRight size={15} aria-hidden="true" />
             </a>
             <a href="https://www.filesure.in/xbrl-viewer" rel="noopener noreferrer" target="_blank">
-              XBRL Viewer <ArrowUpRight size={15} />
+              XBRL Viewer <ArrowUpRight size={15} aria-hidden="true" />
             </a>
           </div>
-        </div>
-        <div className="footerEnd">
-          <p>
-            <ShieldCheck size={18} />
-            <span>
-              Files you open stay in this browser.{' '}
-              {filename
-                ? 'Reload to return to the sample.'
-                : 'The sample company and its figures are fictional.'}
-            </span>
-          </p>
-          <a href="#top">
-            Back to top <ArrowUp size={16} />
+          <a className="toTop" href="#top">
+            Back to top <ArrowUp size={18} aria-hidden="true" />
           </a>
         </div>
+        {ready && (
+          <div className="colophon">
+            <p>
+              {filename ? (
+                <>
+                  Local file <bdi>{filename}</bdi>
+                </>
+              ) : (
+                'The sample company and its figures are fictional.'
+              )}
+            </p>
+            <div>
+              {href && (
+                <a download={downloadName(filename)} href={href}>
+                  <Download size={16} aria-hidden="true" />{' '}
+                  {filename ? 'Original JSON' : 'Download sample JSON'}
+                </a>
+              )}
+              {filename && (
+                <button className="resetSample" onClick={reset}>
+                  <RotateCcw size={15} aria-hidden="true" /> Reset to sample
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </footer>
   )
