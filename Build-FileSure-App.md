@@ -4,8 +4,8 @@
 
 ## You
 
-- `Pasted markdow…` (Document)
-- `filings(1).json` (Code)
+- `Pasted markdow…` (Document) (at https://github.com/ThanSin02426/company_story/blob/main/Pasted%20markdown.md)
+- `filings(1).json` (Code) (provided)
 
 ```text
 Act as a senior product designer, frontend archit
